@@ -582,30 +582,38 @@ button { color: inherit; }
 
   function renderList() {
     els.list.replaceChildren();
+    const isRootPage = state.path === "/";
     const movable = state.entries.filter((entry) => entry.name !== "archived");
-    if (els.archiveBtn) els.archiveBtn.disabled = state.path === "/" || movable.length === 0;
+    if (els.archiveBtn) els.archiveBtn.disabled = isRootPage || movable.length === 0;
 
     const fragment = document.createDocumentFragment();
-    if (state.pins.length) {
+    const pinnedPaths = new Set(state.pins.map((pin) => pin.path));
+    const topRoots = isRootPage ? state.entries.filter((entry) => !pinnedPaths.has(entry.path)) : [];
+    if (state.pins.length || isRootPage) {
       const header = el("div", "pin-header");
-      header.append(el("span", "", `Pinned (${state.pins.length}/${state.pinLimit})`));
+      const title = isRootPage ? (state.pins.length ? "Pinned & Roots" : "Roots") : "Pinned";
+      header.append(el("span", "", title), el("span", "", `${state.pins.length}/${state.pinLimit}`));
       fragment.append(header);
       for (const pin of state.pins) fragment.append(buildRow(pin, true));
+      for (const root of topRoots) fragment.append(buildRow(root));
     }
-    if (!state.entries.length) {
-      const empty = el("div", "empty");
-      empty.innerHTML = ICONS.empty;
-      const strong = el("strong", "", "This folder is empty");
-      const hint = el("span", "", "Upload a file or drop it anywhere on the page.");
-      empty.append(strong, hint);
-      fragment.append(empty);
+    const normalEntries = isRootPage ? [] : state.entries;
+    if (!normalEntries.length) {
+      if (!isRootPage) {
+        const empty = el("div", "empty");
+        empty.innerHTML = ICONS.empty;
+        const strong = el("strong", "", "This folder is empty");
+        const hint = el("span", "", "Upload a file or drop it anywhere on the page.");
+        empty.append(strong, hint);
+        fragment.append(empty);
+      }
     } else {
-      for (const entry of state.entries) fragment.append(buildRow(entry));
+      for (const entry of normalEntries) fragment.append(buildRow(entry));
     }
     els.list.append(fragment);
     renderCrumbs();
     renderRoots();
-    const count = state.entries.length;
+    const count = isRootPage ? state.pins.length + topRoots.length : state.entries.length;
     const pinnedNote = state.pins.length ? ` · ${state.pins.length} pinned` : "";
     els.status.textContent = `${count} item${count === 1 ? "" : "s"}${pinnedNote} · ${state.path}`;
   }
